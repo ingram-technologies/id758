@@ -1,0 +1,55 @@
+{
+	"name": "id758",
+	"version": "1.0.0",
+	"description": "Prefixed, sortable public ids: a UUIDv7 at rest, a fixed-width base58 skin on the wire. Zero dependencies, zero imports, runs anywhere Web Crypto does.",
+	"license": "MIT",
+	"type": "module",
+	"repository": {
+		"type": "git",
+		"url": "git+https://github.com/ingram-technologies/id758.git"
+	},
+	"homepage": "https://github.com/ingram-technologies/id758#readme",
+	"bugs": "https://github.com/ingram-technologies/id758/issues",
+	"keywords": [
+		"id",
+		"uuid",
+		"uuidv7",
+		"base58",
+		"prefixed-id",
+		"typeid",
+		"identifier"
+	],
+	"publishConfig": {
+		"access": "public"
+	},
+	"sideEffects": false,
+	"files": [
+		"dist"
+	],
+	"exports": {
+		".": {
+			"types": "./dist/index.d.ts",
+			"default": "./dist/index.js"
+		}
+	},
+	"scripts": {
+		"build": "tsc -p tsconfig.build.json",
+		"type-check": "tsc -p tsconfig.json --noEmit",
+		"test": "vitest run",
+		"lint": "oxlint",
+		"format": "oxfmt --write .",
+		"check": "oxlint && oxfmt --check .",
+		"ci": "bun run check && bun run build && bun run type-check && bun run test"
+	},
+	"devDependencies": {
+		"@types/node": "^26.2.0",
+		"oxfmt": "^0.63.0",
+		"oxlint": "^1.78.0",
+		"typescript": "^7.0.2",
+		"vitest": "^4.1.10"
+	},
+	"packageManager": "bun@1.3.14",
+	"engines": {
+		"node": ">=20"
+	}
+}
