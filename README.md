@@ -79,6 +79,44 @@ Everything below that works with raw uuids.
 
 Storing the prefix in every row would duplicate what the table already says.
 
+## In Postgres
+
+The codec is also shipped as plain plpgsql — `id758.sql` in the package, or
+`import { ID758_SQL } from "id758/sql"` — so the database speaks both forms
+and nothing has to convert in application code before touching it directly:
+
+```sql
+select * from invoices where id = id758_decode('inv_1CGtMb233ezidDvSwDLNBn');
+select id758_encode('inv', id) as id, total from invoices;
+```
+
+| Function | Description |
+| --- | --- |
+| `id758_encode(prefix text, id uuid) → text` | `encodeId`. |
+| `id758_decode(id text) → uuid` | `decodeId`: validates the shape, any prefix. |
+| `id758_decode(id text, prefix text) → uuid` | Also requires that prefix, like a registry helper's `decode`. |
+| `id758_prefix(id text) → text` | `prefixOf`: the prefix, or `NULL`. |
+
+The functions are `IMMUTABLE STRICT PARALLEL SAFE`: `NULL` in gives `NULL`
+out, a literal argument is folded at plan time so the ordinary primary-key
+index serves `where id = id758_decode($1)`, and they can back an expression
+index or a generated column. No extensions; Postgres 14 or later. The script is
+`create or replace` and safe to re-run, so apply it once in a migration
+(`ID758_SQL_STATEMENTS` has it one statement per entry for runners that want
+that) or on the fly:
+
+```sh
+npx id758 sql | psql "$DATABASE_URL"
+```
+
+## On the command line
+
+```sh
+npx id758 mint inv                                   # inv_1CGtMb233ezidDvSwDLNBn
+npx id758 decode inv_1CGtMb233ezidDvSwDLNBn         # 0192f8a1-7c3e-7b9a-8c1d-4e5f6a7b8c9d
+npx id758 encode inv 0192f8a1-7c3e-7b9a-8c1d-4e5f6a7b8c9d
+```
+
 ## Why this shape
 
 - `inv_…` tells a reader what the id is for (compare Stripe's `cus_…` / `sub_…`).
@@ -96,7 +134,7 @@ Storing the prefix in every row would duplicate what the table already says.
 | Export | Description |
 | --- | --- |
 | `uuidv7()` | Mint an RFC 9562 UUIDv7 (48-bit ms timestamp, random tail). Returns `Uuid`. |
-| `encodeId(uuid, prefix)` | Hyphenated uuid → `prefix_<22 base58 chars>`. |
+| `encodeId(uuid, prefix)` | Hyphenated uuid → `prefix_<22 base58 chars>`. A no-op on a `prefix_` id; throws on an invalid prefix. |
 | `decodeId(id)` | Inverse of `encodeId`. Validates the shape, not the prefix. Throws. |
 | `mintId(prefix)` | `encodeId(uuidv7(), prefix)`. |
 | `prefixOf(id)` | The prefix of a well-formed id, else `null`. |
@@ -108,6 +146,7 @@ Storing the prefix in every row would duplicate what the table already says.
 | `uuidToBytes(uuid)` / `bytesToUuid(bytes)` | Hyphenated uuid ⟷ 16 bytes. |
 | `ALPHABET` | `123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz` |
 | Types | `Id<E>`, `Uuid`, `IdHelper<E>`, `IdRegistry<K>` |
+| `ID758_SQL` / `ID758_SQL_STATEMENTS` (from `id758/sql`) | The Postgres functions, as one script / one statement per entry. |
 
 Prefixes must match `[A-Za-z0-9]+`; the underscore is the separator, so it
 cannot appear in a prefix.
@@ -132,6 +171,8 @@ correct when it reproduces these vectors:
 | `ffffffffffffffffffffffffffffffff` | `YcVfxkQb6JRzqk5kF2tNLv` |
 
 The same table lives in [`src/index.test.ts`](./src/index.test.ts).
+The Postgres port in [`id758.sql`](./id758.sql) is checked against it in
+[`src/sql.test.ts`](./src/sql.test.ts).
 
 ## License
 

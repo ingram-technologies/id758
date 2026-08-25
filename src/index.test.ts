@@ -79,6 +79,19 @@ describe("base58 codec", () => {
 });
 
 describe("encodeId / decodeId / mintId", () => {
+	it("encodeId rejects a prefix that could not be decoded back", () => {
+		const uuid = uuidv7();
+		expect(() => encodeId(uuid, "a_b")).toThrow('invalid id prefix: "a_b"');
+		expect(() => encodeId(uuid, "")).toThrow('invalid id prefix: ""');
+		expect(() => mintId("in-v")).toThrow('invalid id prefix: "in-v"');
+	});
+
+	it("encodeId is a no-op on an id it already produced, and throws on another prefix", () => {
+		const id = mintId("org");
+		expect(encodeId(id, "org")).toBe(id);
+		expect(() => encodeId(id, "inv")).toThrow(`not a uuid: ${id}`);
+	});
+
 	it("round-trips uuid <-> prefixed id losslessly", () => {
 		const uuid = uuidv7();
 		expect(decodeId(encodeId(uuid, "team"))).toBe(uuid);

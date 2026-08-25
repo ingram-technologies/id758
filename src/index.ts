@@ -68,6 +68,8 @@ export const ALPHABET = "123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvw
 const WIDTH = 22;
 const BODY = "[1-9A-HJ-NP-Za-km-z]{22}";
 const PREFIXED_RE = new RegExp(`^([A-Za-z0-9]+)_(${BODY})$`);
+// The separator is `_`, so a prefix can never contain one.
+const PREFIX_RE = /^[A-Za-z0-9]+$/;
 
 /** Big-endian base58 of 16 bytes, left-padded to 22 characters. */
 export function encodeBase58(bytes: Uint8Array): string {
@@ -119,8 +121,17 @@ export function bytesToUuid(bytes: Uint8Array): string {
 	return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
 }
 
-/** Skin a hyphenated UUID as a prefixed base58 id, e.g. `encodeId(uuid, "org")` → `org_…`. */
+/**
+ * Skin a hyphenated UUID as a prefixed base58 id, e.g. `encodeId(uuid, "org")`
+ * → `org_…`. Idempotent: a value that is already a `prefix_` id is returned
+ * as-is, so a read path that now yields encoded ids (a Drizzle column with a
+ * `fromDriver`) does not break the `encode` calls written before it did. An id
+ * of a *different* prefix is not a uuid and still throws.
+ */
 export function encodeId(uuid: string, prefix: string): string {
+	if (!PREFIX_RE.test(prefix))
+		throw new Error(`invalid id prefix: ${JSON.stringify(prefix)}`);
+	if (prefixOf(uuid) === prefix) return uuid;
 	return `${prefix}_${encodeBase58(uuidToBytes(uuid))}`;
 }
 
@@ -169,7 +180,7 @@ export interface IdHelper<E extends string = string> {
 	readonly prefix: string;
 	/** Mint a fresh prefixed id (new UUIDv7 core). */
 	mint(): Id<E>;
-	/** Skin a hyphenated UUID as this entity's prefixed id. */
+	/** Skin a hyphenated UUID as this entity's prefixed id (a no-op on one already skinned). */
 	encode(uuid: string): Id<E>;
 	/** Recover the hyphenated UUID; throws if the prefix / shape doesn't match. */
 	decode(id: string): Uuid;
@@ -187,7 +198,7 @@ export interface IdHelper<E extends string = string> {
 export type IdRegistry<K extends string> = { [E in K]: IdHelper<E> };
 
 function makeHelper<E extends string>(prefix: string): IdHelper<E> {
-	if (!/^[A-Za-z0-9]+$/.test(prefix)) {
+	if (!PREFIX_RE.test(prefix)) {
 		throw new Error(`invalid id prefix: ${JSON.stringify(prefix)}`);
 	}
 	const matcher = new RegExp(`^${prefix}_${BODY}$`);

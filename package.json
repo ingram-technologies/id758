@@ -1,6 +1,6 @@
 {
 	"name": "id758",
-	"version": "1.0.0",
+	"version": "1.1.0",
 	"description": "Prefixed, sortable public ids: a UUIDv7 at rest, a fixed-width base58 skin on the wire. Zero dependencies, zero imports, runs anywhere Web Crypto does.",
 	"license": "MIT",
 	"type": "module",
@@ -17,20 +17,30 @@
 		"base58",
 		"prefixed-id",
 		"typeid",
-		"identifier"
+		"identifier",
+		"postgres"
 	],
 	"publishConfig": {
 		"access": "public"
 	},
 	"sideEffects": false,
 	"files": [
-		"dist"
+		"dist",
+		"id758.sql"
 	],
+	"bin": {
+		"id758": "./dist/cli.js"
+	},
 	"exports": {
 		".": {
 			"types": "./dist/index.d.ts",
 			"default": "./dist/index.js"
-		}
+		},
+		"./sql": {
+			"types": "./dist/sql.d.ts",
+			"default": "./dist/sql.js"
+		},
+		"./id758.sql": "./id758.sql"
 	},
 	"scripts": {
 		"build": "tsc -p tsconfig.build.json",
@@ -42,6 +52,7 @@
 		"ci": "bun run check && bun run build && bun run type-check && bun run test"
 	},
 	"devDependencies": {
+		"@electric-sql/pglite": "^0.5.7",
 		"@types/node": "^26.2.0",
 		"oxfmt": "^0.63.0",
 		"oxlint": "^1.78.0",
